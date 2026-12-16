@@ -1,23 +1,48 @@
 <?php
 
-namespace App\Models;
+namespace App\Http\Controllers;
 
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use App\Models\Alternatif;
+use App\Models\Kriteria;
+use App\Models\Penilaian;
+use Illuminate\Http\Request;
 
-class Penilaian extends Model
+class PenilaianController extends Controller
 {
-    protected $table = 'penilaians';
-
-    protected $fillable = ['alternatif_id', 'kriteria_id', 'nilai'];
-
-    public function alternatif(): BelongsTo
+    public function index()
     {
-        return $this->belongsTo(Alternatif::class, 'alternatif_id');
+        $kriterias   = Kriteria::orderBy('id')->get();
+        $alternatifs = Alternatif::orderBy('id')->get();
+
+        $nilaiMap = [];
+        foreach (Penilaian::all() as $p) {
+            $nilaiMap[$p->alternatif_id][$p->kriteria_id] = $p->nilai;
+        }
+
+        return view('penilaian.index', compact('kriterias', 'alternatifs', 'nilaiMap'));
     }
 
-    public function kriteria(): BelongsTo
+    public function store(Request $request)
     {
-        return $this->belongsTo(Kriteria::class, 'kriteria_id');
+        $request->validate([
+            'nilai'     => 'required|array',
+            'nilai.*.*' => 'required|numeric|gt:0',
+        ], [
+            'nilai.*.*.required' => 'Semua sel penilaian wajib diisi.',
+            'nilai.*.*.numeric'  => 'Nilai penilaian harus berupa angka.',
+            'nilai.*.*.gt'       => 'Semua nilai penilaian wajib lebih besar dari 0.',
+        ]);
+
+        foreach ($request->input('nilai', []) as $altId => $kritList) {
+            foreach ($kritList as $kritId => $val) {
+                Penilaian::updateOrCreate(
+                    ['alternatif_id' => (int) $altId, 'kriteria_id' => (int) $kritId],
+                    ['nilai' => (float) $val]
+                );
+            }
+        }
+
+        return redirect()->route('penilaian.index')
+            ->with('success', 'Seluruh nilai Matriks Keputusan (X) berhasil disimpan.');
     }
 }

@@ -2,9 +2,14 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
+use App\Services\TopsisService;
 
 class TopsisController extends Controller
 {
-    //
+    public function index(TopsisService $topsis)
+    {
+        $hasil = $topsis->hitung();
+
+        return view('perhitungan.index', compact('hasil'));
+    }
 }
